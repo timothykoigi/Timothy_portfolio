@@ -17,6 +17,7 @@ const year = document.getElementById("year");
 
 const contactForm = document.getElementById("contactForm");
 const submitButton = document.getElementById("submitButton");
+const formStatus = document.getElementById("formStatus");
 
 
 /* ================= CURRENT YEAR ================= */
@@ -569,39 +570,58 @@ if (backToTop) {
 
 /* ================= CONTACT FORM ================= */
 
-/*
-   Formspree handles the actual submission.
-
-   We only change the button text while
-   the browser submits the form.
-*/
-
+/* Submit with fetch so the visitor stays on the portfolio.
+   Only clear the form after Formspree confirms success. */
 if (contactForm && submitButton) {
+    const defaultButtonContent = submitButton.innerHTML;
 
-    contactForm.addEventListener(
-        "submit",
-        () => {
+    contactForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
 
-            submitButton.disabled = true;
+        if (!contactForm.reportValidity()) return;
 
-            submitButton.innerHTML = `
-                Sending...
-                <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                >
-                    <path d="M12 2v20"/>
-                    <path d="M5 9l7-7 7 7"/>
-                </svg>
-            `;
-
+        submitButton.disabled = true;
+        submitButton.setAttribute("aria-busy", "true");
+        submitButton.textContent = "Sending...";
+        if (formStatus) {
+            formStatus.textContent = "";
+            formStatus.className = "form-status";
         }
-    );
 
+        try {
+            const response = await fetch(contactForm.action, {
+                method: "POST",
+                body: new FormData(contactForm),
+                headers: { Accept: "application/json" }
+            });
+
+            if (!response.ok) {
+                let message = "We couldn't send your message. Please try again.";
+                try {
+                    const result = await response.json();
+                    if (result.errors?.length) {
+                        message = result.errors.map((error) => error.message).join(" ");
+                    }
+                } catch (_) { /* Keep the fallback message. */ }
+                throw new Error(message);
+            }
+
+            contactForm.reset();
+            if (formStatus) {
+                formStatus.textContent = "Thanks! Your message has been sent successfully. I'll get back to you soon.";
+                formStatus.classList.add("success");
+            }
+        } catch (error) {
+            if (formStatus) {
+                formStatus.textContent = error.message || "Something went wrong. Please try again.";
+                formStatus.classList.add("error");
+            }
+        } finally {
+            submitButton.disabled = false;
+            submitButton.removeAttribute("aria-busy");
+            submitButton.innerHTML = defaultButtonContent;
+        }
+    });
 }
 
 
@@ -609,3 +629,17 @@ if (contactForm && submitButton) {
 
 // The hero title is intentionally static: Full-Stack Developer.
 
+
+
+/* ================= PROJECT CARD TOUCH INTERACTION ================= */
+
+const projectImages = document.querySelectorAll(".project-image");
+
+projectImages.forEach((image) => {
+    image.addEventListener("click", () => {
+        if (window.matchMedia("(hover: none)").matches) {
+            const card = image.closest(".proj-card");
+            if (card) card.classList.toggle("is-active");
+        }
+    });
+});
